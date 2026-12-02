@@ -28,6 +28,8 @@ param(
 
     [switch]$Help,
 
+    [string]$RenPy,
+
     [Parameter(ValueFromRemainingArguments=$false)]
     [string[]]$Eden,
     
@@ -49,6 +51,7 @@ if ($Help) {
     Write-Host "  -Archive <path>           Archive location (default: %USERPROFILE%\OneDrive\Saves\Automation)"
     Write-Host "  -Ignore <item1>,<item2>   Ignore directory names, file extensions, or exact file names"
     Write-Host "  --Eden <titleId> <path>   Create <path>.zip with entries under <titleId>/ for Eden on Android"
+    Write-Host "  -RenPy <path>             Create <path>_yyyyMMdd_HHmmss.zip with save contents at the zip root for mobile Ren'Py"
     Write-Host "  -DryRun                   Show what would be done without making changes"
     Write-Host "  -ShowDetails              Show detailed logging"
     Write-Host "  -ConflictResolution       How to resolve conflicts: Newest, Largest, Manual (default: Newest)"
@@ -259,6 +262,7 @@ if ($edenArgumentIndex -ge 0 -and $edenRemainingIndex -ge 0) {
 $extendedArgs = Parse-ExtendedArguments -Arguments $extendedArgumentInput -FallbackEdenPath $(if ($conflictIsPathFragment) { $ConflictResolution } else { $null })
 $RemainingArgs = @($extendedArgs.UnhandledArgs) + $remainingArgumentsAfterEden
 $EdenExport = $extendedArgs.Eden
+$RenPyOutputPath = if ($RenPy) { $RenPy.Trim().Trim('"').Trim("'").TrimEnd('\') } else { $null }
 
 if ($edenDestinationPath) {
     $Ignore = @($Ignore | Where-Object {
@@ -851,16 +855,20 @@ function Export-EdenPackage {
         [string]$OutputPath
     )
 
+    # An empty TitleId places contents directly at the zip root (mobile Ren'Py layout)
+    $packageName = if ($TitleId) { "Eden" } else { "Ren'Py" }
+    $entryPrefix = if ($TitleId) { $TitleId.Trim('/') + '/' } else { "" }
+
     if (-not $MergedFiles -or $MergedFiles.Count -eq 0) {
-        Write-Log "Skipping Eden export because there are no files to package." "WARN"
+        Write-Log "Skipping $packageName export because there are no files to package." "WARN"
         return $null
     }
 
     $zipPath = Get-EdenZipPath -OutputPath $OutputPath
 
     if ($DryRun) {
-        Write-Log "[DRY RUN] Would create Eden package at: $zipPath" "INFO"
-        Write-Log "[DRY RUN] Would include $($MergedFiles.Count) files under $TitleId/" "INFO"
+        Write-Log "[DRY RUN] Would create $packageName package at: $zipPath" "INFO"
+        Write-Log "[DRY RUN] Would include $($MergedFiles.Count) files under $(if ($TitleId) { "$TitleId/" } else { 'the zip root' })" "INFO"
         return $zipPath
     }
 
@@ -882,7 +890,7 @@ function Export-EdenPackage {
             try {
                 foreach ($relativePath in ($MergedFiles.Keys | Sort-Object)) {
                     $sourceFile = $MergedFiles[$relativePath].SourceFile
-                    $entryPath = ($TitleId.Trim('/')) + '/' + ($relativePath.TrimStart('\\') -replace '\\', '/')
+                    $entryPath = $entryPrefix + ($relativePath.TrimStart('\\') -replace '\\', '/')
                     $entry = $zipArchive.CreateEntry($entryPath, [System.IO.Compression.CompressionLevel]::Optimal)
                     $entryStream = $entry.Open()
 
@@ -904,10 +912,10 @@ function Export-EdenPackage {
             $fileStream.Dispose()
         }
 
-        Write-Log "Created Eden package with $($MergedFiles.Count) files at: $zipPath" "SUCCESS"
+        Write-Log "Created $packageName package with $($MergedFiles.Count) files at: $zipPath" "SUCCESS"
         return $zipPath
     } catch {
-        Write-Log "Error creating Eden package: $($_.Exception.Message)" "ERROR"
+        Write-Log "Error creating $packageName package: $($_.Exception.Message)" "ERROR"
         return $null
     }
 }
@@ -1008,6 +1016,9 @@ try {
     if ($EdenExport) {
         Write-Log "Eden export: $($EdenExport.TitleId) -> $(Get-EdenZipPath -OutputPath $EdenExport.OutputPath)" "INFO"
     }
+    if ($RenPyOutputPath) {
+        Write-Log "Ren'Py export: $(Get-EdenZipPath -OutputPath $RenPyOutputPath)" "INFO"
+    }
     
     # Validate all paths are accessible
     $accessiblePaths = @()
@@ -1086,6 +1097,12 @@ try {
         Write-Log "Creating Eden export package..." "INFO"
         $edenPackagePath = Export-EdenPackage -MergedFiles $mergedFiles -TitleId $EdenExport.TitleId -OutputPath $EdenExport.OutputPath
     }
+
+    $renPyPackagePath = $null
+    if ($RenPyOutputPath) {
+        Write-Log "Creating Ren'Py export package..." "INFO"
+        $renPyPackagePath = Export-EdenPackage -MergedFiles $mergedFiles -TitleId "" -OutputPath $RenPyOutputPath
+    }
     
     Write-Log "Game save file synchronization completed successfully" "SUCCESS"
     
@@ -1098,6 +1115,10 @@ try {
 
     if ($edenPackagePath) {
         Write-Log "Eden package created at: $edenPackagePath" "INFO"
+    }
+
+    if ($renPyPackagePath) {
+        Write-Log "Ren'Py package created at: $renPyPackagePath" "INFO"
     }
 
 } catch {

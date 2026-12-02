@@ -23,6 +23,7 @@ pwsh.exe -ExecutionPolicy Bypass -File "C:\Path\To\MergeGames.ps1" -Path "\\<IP1
 - The `-Archive` parameter specifies the folder where merged saves will be archived.
 - The optional `-Ignore` parameter excludes all files beneath a named directory (for example, `Unity`), files with an extension (for example, `.log`), or an exact file name (for example, `Player-prev.log`). Ignored files are not synchronized, archived, or included in Eden packages.
 - The optional `--Eden` arguments create `Game Name_yyyyMMdd_HHmmss.zip` with contents laid out as `0100b280106a0000/<merged save contents>` for import into Eden on Android.
+- The optional `-RenPy <path>` argument creates `<path>_yyyyMMdd_HHmmss.zip` with the merged save contents directly at the zip root, as required by mobile Ren'Py games.
 - `-RegistryAction Export` writes the selected `HKCU` key to `-RegistryRelativePath` beneath `-RegistryLocalPath` before the normal file merge. Use this in Playnite's post-launch script.
 - `-RegistryAction Import` imports the merged `.reg` file after synchronization. Use this in Playnite's pre-launch script.
 - `-RegistryKey` only permits keys under `HKEY_CURRENT_USER`/`HKCU`; the default backup location is `Registry\OPUS.reg`. `-RegistryLocalPath` defaults to the first `-Path`, which should be the local PC's save directory.

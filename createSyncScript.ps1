@@ -7,6 +7,7 @@ function Parse-ExistingCommand($cmd) {
     $archive = ""
     $edenTitleId = ""
     $edenPath = ""
+    $renPyPath = ""
 
     # Extract script path from -File parameter  
     if ($cmd -match '-File\s+"([^"]+)"') {
@@ -14,7 +15,7 @@ function Parse-ExistingCommand($cmd) {
     }
 
     # Extract everything after -Path up to next switch or end
-    if ($cmd -match '-Path\s+(.+?)(?:\s+-Archive|\s*$)') {
+    if ($cmd -match '-Path\s+(.+?)(?:\s+-Archive|\s+-RenPy|\s+--?Eden|\s*$)') {
         $pathValue = $matches[1].Trim()
         
         # Remove outer quotes if present
@@ -48,12 +49,18 @@ function Parse-ExistingCommand($cmd) {
         $edenPath = $matches[2]
     }
 
+    # Extract Ren'Py export path
+    if ($cmd -match '-RenPy\s+"([^"]+)"') {
+        $renPyPath = $matches[1]
+    }
+
     return @{ 
         ScriptPath = $scriptPath
         Locations = $locations
         Archive = $archive
         EdenTitleId = $edenTitleId
         EdenPath = $edenPath
+        RenPyPath = $renPyPath
     }
 }
 
@@ -72,6 +79,7 @@ if ($existingCmd) {
     $archiveFolder = $parsed.Archive
     $edenTitleId = $parsed.EdenTitleId
     $edenPackagePath = $parsed.EdenPath
+    $renPyPackagePath = $parsed.RenPyPath
     
     Write-Host "Found:" -ForegroundColor Green
     Write-Host "  Script: $scriptPath"
@@ -79,6 +87,7 @@ if ($existingCmd) {
     $saveLocations | ForEach-Object { Write-Host "    $_" }
     if ($archiveFolder) { Write-Host "  Archive: $archiveFolder" }
     if ($edenTitleId -and $edenPackagePath) { Write-Host "  Eden: $edenTitleId -> $edenPackagePath" }
+    if ($renPyPackagePath) { Write-Host "  Ren'Py: $renPyPackagePath" }
 } else {
     # Start fresh
     $defaultScript = "C:\Users\erict\OneDrive\Developer\Scripts\Public\Merge Game Saves\MergeGames.ps1"
@@ -106,6 +115,7 @@ if ($existingCmd) {
     $archiveFolder = ""
     $edenTitleId = ""
     $edenPackagePath = ""
+    $renPyPackagePath = ""
 }
 
 # Add more locations
@@ -130,6 +140,12 @@ if ($edenTitleId) {
     }
 }
 
+$renPyPrompt = if ($renPyPackagePath) { "Ren'Py package path without .zip (optional) [$renPyPackagePath]" } else { "Ren'Py package path without .zip (optional)" }
+$renPyInput = Read-Host $renPyPrompt
+if ($renPyInput) {
+    $renPyPackagePath = $renPyInput
+}
+
 $archivePrompt = if ($archiveFolder) { "Archive folder (optional) [$archiveFolder]" } else { "Archive folder (optional)" }
 $archiveInput = Read-Host $archivePrompt
 if ($archiveInput) {
@@ -140,8 +156,9 @@ if ($archiveInput) {
 $pathsArg = "'" + ($saveLocations -join "','") + "'"
 $archiveArg = if ($archiveFolder) { " -Archive `"$archiveFolder`"" } else { "" }
 $edenArg = if ($edenTitleId -and $edenPackagePath) { " --Eden `"$edenTitleId`" `"$edenPackagePath`"" } else { "" }
+$renPyArg = if ($renPyPackagePath) { " -RenPy `"$renPyPackagePath`"" } else { "" }
 
-$finalCommand = "powershell.exe -ExecutionPolicy Bypass -File `"$scriptPath`" -Path $pathsArg$archiveArg$edenArg"
+$finalCommand = "powershell.exe -ExecutionPolicy Bypass -File `"$scriptPath`" -Path $pathsArg$archiveArg$renPyArg$edenArg"
 
 Write-Host ""
 Write-Host "=== Generated Command ===" -ForegroundColor Cyan
